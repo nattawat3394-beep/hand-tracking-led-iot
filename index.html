@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Hand Tracking IoT — Supabase & Arduino Dashboard</title>
+  <link rel="icon"
+    href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220%22%20100%22><text y=%22.9em%22 font-size=%2290%22>🖐️</text></svg>">
+  <!-- Supabase JS Client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Google Fonts & Lucide Icons -->
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap"
+    rel="stylesheet">
+
+  <style>
+    :root {
+      --bg-dark: #090d16;
+      --card-bg: rgba(17, 24, 39, 0.75);
+      --card-border: rgba(255, 255, 255, 0.08);
+      --primary: #38bdf8;
+      --accent: #f59e0b;
+      --neon-green: #10b981;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      background-image:
+        radial-gradient(at 0% 0%, rgba(56, 189, 248, 0.12) 0px, transparent 50%),
+        radial-gradient(at 100% 100%, rgba(245, 158, 11, 0.1) 0px, transparent 50%);
+      color: var(--text-main);
+      font-family: 'Plus Jakarta Sans', 'Noto Sans Thai', sans-serif;
+      min-height: 100vh;
+      padding: 30px 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1050px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 30px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--card-border);
+      gap: 15px;
+    }
+
+    .header-title h1 {
+      font-size: 1.8rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .header-title p {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      margin-top: 4px;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: #34d399;
+      padding: 8px 16px;
+      border-radius: 9999px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      box-shadow: 0 0 15px rgba(16, 185, 129, 0.15);
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      background: #10b981;
+      border-radius: 50%;
+      box-shadow: 0 0 10px #10b981;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+
+      50% {
+        opacity: 0.5;
+        transform: scale(0.85);
+      }
+    }
+
+    /* Grid Layout */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 24px;
+      margin-bottom: 24px;
+    }
+
+    @media (max-width: 820px) {
+      .dashboard-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Glassmorphism Card */
+    .card {
+      background: var(--card-bg);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.5);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .card-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #f1f5f9;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .card-badge {
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    /* 5 LED Cards */
+    .led-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .led-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 18px;
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+      border-radius: 14px;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .led-row.active {
+      background: rgba(16, 185, 129, 0.08);
+      border-color: rgba(16, 185, 129, 0.4);
+      transform: translateX(4px);
+    }
+
+    .led-meta {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .bulb-icon {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #334155;
+      border: 2px solid #475569;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.3s ease;
+    }
+
+    .led-row.active .bulb-icon {
+      background: #10b981;
+      border-color: #6ee7b7;
+      box-shadow: 0 0 16px #10b981, 0 0 32px rgba(16, 185, 129, 0.6);
+    }
+
+    .led-names h3 {
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    .led-names span {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .led-pill {
+      font-size: 0.8rem;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 8px;
+      background: #1e293b;
+      color: #64748b;
+      transition: all 0.3s;
+    }
+
+    .led-row.active .led-pill {
+      background: rgba(16, 185, 129, 0.2);
+      color: #34d399;
+      box-shadow: 0 0 10px rgba(16, 185, 129, 0.2);
+    }
+
+    /* Brightness Gauge */
+    .brightness-display {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 30px 10px;
+    }
+
+    .gauge-number {
+      font-size: 4.5rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, #fbbf24, #f97316);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1;
+    }
+
+    .gauge-subtext {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      margin-top: 8px;
+    }
+
+    .bar-wrapper {
+      width: 100%;
+      margin-top: 30px;
+    }
+
+    .bar-labels {
+      display: flex;
+      justify-content: space-between;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      margin-bottom: 8px;
+      font-weight: 600;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 18px;
+      background: rgba(15, 23, 42, 0.8);
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+      padding: 2px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 8px;
+      background: linear-gradient(90deg, #f59e0b 0%, #ef4444 100%);
+      transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 0 15px rgba(245, 158, 11, 0.5);
+    }
+
+    /* Logs Table */
+    .table-card {
+      width: 100%;
+    }
+
+    .table-responsive {
+      overflow-x: auto;
+      margin-top: 10px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.88rem;
+    }
+
+    th {
+      padding: 12px 14px;
+      background: rgba(15, 23, 42, 0.8);
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    td {
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      color: #cbd5e1;
+    }
+
+    tr:hover td {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .tag-on {
+      color: #34d399;
+      font-weight: bold;
+    }
+
+    .tag-off {
+      color: #64748b;
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 40px;
+      color: #64748b;
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="container">
+    <!-- Header -->
+    <header>
+      <div class="header-title">
+        <h1>🖐️ AI Hand Tracking IoT Dashboard</h1>
+        <p>ระบบตรวจจับท่าทางมือ + ควบคุมบอร์ด Arduino Uno + ซิงค์คลาวด์ Supabase</p>
+      </div>
+      <div class="status-badge">
+        <span class="status-dot" id="status-dot"></span>
+        <span id="conn-text">กำลังเชื่อมต่อ Supabase...</span>
+      </div>
+    </header>
+
+    <!-- Main Grid -->
+    <div class="dashboard-grid">
+      <!-- 5 LEDs -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">💡 สถานะหลอดไฟ LED 5 ขา</div>
+          <span class="card-badge">Arduino Uno R3</span>
+        </div>
+        <div class="led-grid">
+          <div class="led-row" id="row-thumb">
+            <div class="led-meta">
+              <div class="bulb-icon"></div>
+              <div class="led-names">
+                <h3>นิ้วโป้ง (Thumb)</h3>
+                <span>Digital Pin 2</span>
+              </div>
+            </div>
+            <div class="led-pill" id="pill-thumb">OFF</div>
+          </div>
+
+          <div class="led-row" id="row-index">
+            <div class="led-meta">
+              <div class="bulb-icon"></div>
+              <div class="led-names">
+                <h3>นิ้วชี้ (Index)</h3>
+                <span>Digital Pin 3</span>
+              </div>
+            </div>
+            <div class="led-pill" id="pill-index">OFF</div>
+          </div>
+
+          <div class="led-row" id="row-middle">
+            <div class="led-meta">
+              <div class="bulb-icon"></div>
+              <div class="led-names">
+                <h3>นิ้วกลาง (Middle)</h3>
+                <span>Digital Pin 4</span>
+              </div>
+            </div>
+            <div class="led-pill" id="pill-middle">OFF</div>
+          </div>
+
+          <div class="led-row" id="row-ring">
+            <div class="led-meta">
+              <div class="bulb-icon"></div>
+              <div class="led-names">
+                <h3>นิ้วนาง (Ring)</h3>
+                <span>Digital Pin 5</span>
+              </div>
+            </div>
+            <div class="led-pill" id="pill-ring">OFF</div>
+          </div>
+
+          <div class="led-row" id="row-pinky">
+            <div class="led-meta">
+              <div class="bulb-icon"></div>
+              <div class="led-names">
+                <h3>นิ้วก้อย (Pinky)</h3>
+                <span>Digital Pin 6</span>
+              </div>
+            </div>
+            <div class="led-pill" id="pill-pinky">OFF</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Brightness Slider -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">☀️ ระดับความสว่าง (มือขวา)</div>
+          <span class="card-badge" id="last-sync-time">อัปเดตล่าสุด: -</span>
+        </div>
+        <div class="brightness-display">
+          <div class="gauge-number" id="bright-pct">0%</div>
+          <div class="gauge-subtext" id="bright-raw">ระดับ PWM: 0 / 255</div>
+          <div class="bar-wrapper">
+            <div class="bar-labels">
+              <span>0% (หรี่/ดับ)</span>
+              <span>100% (สว่างสุด)</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="bright-bar"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- History Table -->
+    <div class="card table-card">
+      <div class="card-header">
+        <div class="card-title">📊 ประวัติคำสั่งล่าสุดบนคลาวด์ (Cloud Logs)</div>
+        <span class="card-badge">Live Real-time Feed</span>
+      </div>
+      <div class="table-responsive">
+        <table>
+          <thead>
+            <tr>
+              <th>เวลา</th>
+              <th>โป้ง (Pin 2)</th>
+              <th>ชี้ (Pin 3)</th>
+              <th>กลาง (Pin 4)</th>
+              <th>นาง (Pin 5)</th>
+              <th>ก้อย (Pin 6)</th>
+              <th>ความสว่าง (PWM)</th>
+            </tr>
+          </thead>
+          <tbody id="logs-tbody">
+            <tr>
+              <td colspan="7" style="text-align:center; padding: 20px; color: #64748b;">กำลังโหลดข้อมูลจาก Supabase...
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <footer>
+      <p>โครงงานประยุกต์ Computer Vision & IoT — Hosted on GitHub Pages & Powered by Supabase</p>
+    </footer>
+  </div>
+
+  <script>
+    // ข้อมูลเชื่อมต่อ Supabase
+    const SUPABASE_URL = "https://kitebildipagzfklqlct.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_K8rlszW-JoHCGy-0mQy35A_QmmVfVdV";
+    const client = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    function updateRow(rowId, pillId, isActive) {
+      const row = document.getElementById(rowId);
+      const pill = document.getElementById(pillId);
+      if (isActive) {
+        row.classList.add('active');
+        pill.innerText = 'ON';
+      } else {
+        row.classList.remove('active');
+        pill.innerText = 'OFF';
+      }
+    }
+
+    function renderDashboard(record) {
+      if (!record) return;
+
+      // 1. อัปเดตนิ้วทั้ง 5
+      updateRow('row-thumb', 'pill-thumb', record.thumb);
+      updateRow('row-index', 'pill-index', record.index_finger);
+      updateRow('row-middle', 'pill-middle', record.middle);
+      updateRow('row-ring', 'pill-ring', record.ring);
+      updateRow('row-pinky', 'pill-pinky', record.pinky);
+
+      // 2. อัปเดตความสว่าง
+      const b = record.brightness || 0;
+      const pct = Math.round((b / 255) * 100);
+      document.getElementById('bright-pct').innerText = `${pct}%`;
+      document.getElementById('bright-raw').innerText = `ระดับ PWM: ${b} / 255`;
+      document.getElementById('bright-bar').style.width = `${pct}%`;
+
+      // 3. เวลา
+      const timeStr = new Date(record.created_at).toLocaleTimeString('th-TH');
+      document.getElementById('last-sync-time').innerText = `อัปเดต: ${timeStr}`;
+    }
+
+    async function syncData() {
+      try {
+        const { data, error } = await client
+          .from('led_logs')
+          .select('*')
+          .order('id', { ascending: false })
+          .limit(8);
+
+        if (error) {
+          document.getElementById('conn-text').innerText = 'เกิดข้อผิดพลาด: ' + error.message;
+          document.getElementById('status-dot').style.background = '#ef4444';
+          return;
+        }
+
+        if (data && data.length > 0) {
+          document.getElementById('conn-text').innerText = '🟢 Real-time Synced';
+          document.getElementById('status-dot').style.background = '#10b981';
+
+          // อัปเดตแดชบอร์ดด้วยเรคคอร์ดล่าสุด
+          renderDashboard(data[0]);
+
+          // อัปเดตตารางประวัติ
+          const tbody = document.getElementById('logs-tbody');
+          tbody.innerHTML = data.map(r => `
+            <tr>
+              <td>${new Date(r.created_at).toLocaleTimeString('th-TH')}</td>
+              <td>${r.thumb ? '<span class="tag-on">🟢 ON</span>' : '<span class="tag-off">⚪ OFF</span>'}</td>
+              <td>${r.index_finger ? '<span class="tag-on">🟢 ON</span>' : '<span class="tag-off">⚪ OFF</span>'}</td>
+              <td>${r.middle ? '<span class="tag-on">🟢 ON</span>' : '<span class="tag-off">⚪ OFF</span>'}</td>
+              <td>${r.ring ? '<span class="tag-on">🟢 ON</span>' : '<span class="tag-off">⚪ OFF</span>'}</td>
+              <td>${r.pinky ? '<span class="tag-on">🟢 ON</span>' : '<span class="tag-off">⚪ OFF</span>'}</td>
+              <td><b>${r.brightness}</b> (${Math.round(r.brightness / 255 * 100)}%)</td>
+            </tr>
+          `).join('');
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // เริ่มทำงาน: ดึงข้อมูลทันที และ Polling ทุก 800 มิลลิวินาที (ลื่นไหลบน GitHub Pages)
+    syncData();
+    setInterval(syncData, 800);
+  </script>
+</body>
+
+</html>
